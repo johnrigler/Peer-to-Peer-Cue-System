@@ -14,6 +14,10 @@ function sessionId(cryptoSource=root.crypto){
 function invite(base,value){
   const u=new URL("peer.html",base);u.search="";u.hash="";u.searchParams.set("connect",id(value));return u.href;
 }
+function senderInvite(base,value){
+  const u=new URL("send.html",base);u.search="";u.hash="";u.searchParams.set("connect",id(value));return u.href;
+}
+function escapeText(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function fromInput(value){
   const s=String(value).trim();
   if(/^https?:\/\//i.test(s)){
@@ -28,6 +32,6 @@ function decode(value){
   return {type:CUES.includes(value)?"cue":"text",value};
 }
 function encodeText(value){const data=decode(value);if(!data||data.type!=="text")throw Error("Enter text, or use the separate cue buttons for reserved cue words.");return data.value;}
-const api={CUES,id,sessionId,invite,fromInput,fromLocation,decode,encodeText};
+const api={CUES,id,sessionId,invite,senderInvite,fromInput,fromLocation,decode,encodeText,escapeText};
 if(typeof module!=="undefined"&&module.exports)module.exports=api;else root.CuePeerCore=api;
 })(typeof window!=="undefined"?window:globalThis);

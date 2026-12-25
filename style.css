@@ -105,3 +105,19 @@ a:visited{
 .peerMsg {
     color: red;
 }
+
+/* Large high-contrast, independent QR codes. Quiet zone stays white. */
+#receiver-pairing { margin: 1rem 0; }
+.pairing-codes { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+.pairing-card { display: grid; gap: 8px; justify-items: start; width: min(100%, 348px); }
+.pairing-qr { box-sizing: border-box; background: white; width: 100%; padding: 24px; aspect-ratio: 1; border: 1px solid #ddd; display: grid; place-items: center; }
+.pairing-qr img, .pairing-qr canvas { max-width: 100%; height: auto; image-rendering: pixelated; }
+.pairing-card code { overflow-wrap: anywhere; max-width: 100%; }
+.pairing-card button { min-height: 40px; padding: 6px 12px; }
+@media (max-width: 480px) {
+    body { min-width: 0; }
+    table { table-layout: fixed; }
+    input { max-width: 100%; box-sizing: border-box; }
+    h2 { font-size: 2.4em; }
+    .status { overflow-wrap: anywhere; }
+}
