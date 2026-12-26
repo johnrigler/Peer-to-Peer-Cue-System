@@ -14,11 +14,7 @@
             </tr>
             <tr>
                 <td>
-                    <div id="receiver-id" style="font-weight: bold; overflow-wrap: anywhere;" title="Copy this ID to the input on send.html.">ID:</div>
-                    <details id="pairing" open>
-                        <summary>Receiver QR</summary>
-                        <div id="receiver-qr" style="display: inline-block; padding: 32px; background: white;"></div>
-                    </details>
+                    <div id="receiver-id" style="font-weight: bold;" title="Copy this ID to the input on send.html.">ID:</div>
                 </td>
                 <td>
                     <input type="text" id="sendMessageBox" placeholder="Enter a message..." autofocus="true" />
@@ -41,13 +37,12 @@
         </table>
 
         <script src="https://unpkg.com/peerjs@1.5.0/dist/peerjs.min.js"></script>
-        <script src="vendor/qrcode.min.js"></script>
         <script type="text/javascript">
             (function () {
 
                 var lastPeerId = null;
                 var peer = null; // Own peer object
-                var pairing = document.getElementById("pairing");
+                var peerId = null;
                 var conn = null;
                 var recvId = document.getElementById("receiver-id");
                 var status = document.getElementById("status");
@@ -83,10 +78,7 @@
 
                         console.log('ID: ' + peer.id);
                         recvId.innerHTML = "ID: " + peer.id;
-                        if (!conn) status.textContent = "Awaiting connection...";
-                        var qr = document.getElementById("receiver-qr");
-                        qr.replaceChildren();
-                        if (window.QRCode) new QRCode(qr, { text: peer.id, width: 232, height: 232, correctLevel: QRCode.CorrectLevel.M });
+                        status.innerHTML = "Awaiting connection...";
                     });
                     peer.on('connection', function (c) {
                         // Allow only a single connection
@@ -98,13 +90,13 @@
                             return;
                         }
 
-                        var previous = conn;
                         conn = c;
-                        if (previous) previous.close();
-                        ready(c);
+                        console.log("Connected to: " + conn.peer);
+                        status.innerHTML = "Connected";
+                        ready();
                     });
                     peer.on('disconnected', function () {
-                        if (!conn) status.textContent = "Reconnecting to signaling server...";
+                        status.innerHTML = "Connection lost. Please reconnect";
                         console.log('Connection lost. Please reconnect');
 
                         // Workaround for peer.reconnect deleting previous id
@@ -114,7 +106,6 @@
                     });
                     peer.on('close', function() {
                         conn = null;
-                        pairing.open = true;
                         status.innerHTML = "Connection destroyed. Please refresh";
                         console.log('Connection destroyed');
                     });
@@ -128,33 +119,9 @@
                  * Triggered once a connection has been achieved.
                  * Defines callbacks to handle incoming data and connection events.
                  */
-                function ready(channel) {
-                    status.textContent = "Connecting — waiting for data channel";
-                    var timeout = setTimeout(function () {
-                        if (!channel.open) {
-                            finish("Channel did not open — reconnect sender");
-                            channel.close();
-                        }
-                    }, 15000);
-
-                    function finish(reason) {
-                        clearTimeout(timeout);
-                        if (conn !== channel) return;
-                        conn = null;
-                        pairing.open = true;
-                        status.textContent = reason;
-                    }
-
-                    channel.on('open', function () {
-                        clearTimeout(timeout);
-                        if (conn !== channel) return;
-                        pairing.open = false;
-                        status.textContent = "Connected — waiting for first cue";
-                        channel.send("Receiver ready");
-                    });
-                    channel.on('data', function (data) {
-                        if (conn !== channel) return;
-                        console.log("Data received");
+                function ready() {
+                    conn.on('data', function (data) {
+                        console.log("Data recieved");
                         var cueString = "<span class=\"cueMsg\">Cue: </span>";
                         switch (data) {
                             case 'Go':
@@ -175,17 +142,12 @@
                                 break;
                             default:
                                 addMessage("<span class=\"peerMsg\">Peer: </span>" + data);
-                                return;
-                        }
-                        status.textContent = "Connected — last cue: " + data;
-                        if (channel.open) channel.send("Received: " + data);
+                                break;
+                        };
                     });
-                    channel.on('close', function () {
-                        finish("Connection closed — awaiting sender");
-                    });
-                    channel.on('error', function () {
-                        finish("Channel error — reconnect sender");
-                        channel.close();
+                    conn.on('close', function () {
+                        status.innerHTML = "Connection reset<br>Awaiting connection...";
+                        conn = null;
                     });
                 }
 

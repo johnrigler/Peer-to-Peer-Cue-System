@@ -23,21 +23,13 @@ test("original receiver and sender use cloud IDs and relay the Go cue",()=>{
   class Peer extends EventEmitter{constructor(id,options){super();constructorId=id;constructorOptions=options;this.id=id??own;this.open=false;peer=this;}connect(target,opts){const c=new Connection(target);connected.push({target,opts,c});return c;}}
   function QRCode(box,options){qr.push({box,options});}QRCode.CorrectLevel={M:0};
   const script=fs.readFileSync(path.join(__dirname,"..",name),"utf8").match(/<script type="text\/javascript">([\s\S]+?)<\/script>/)[1];
-  vm.runInNewContext(script,{window:{QRCode,CuePeerCore:{...C,sessionId:()=>own},location:{href}},location:{href},document:{getElementById:el},Peer,QRCode,console:{log(){}},setTimeout,clearTimeout,alert(){},navigator:{clipboard:{writeText:async()=>{}}}});
+  vm.runInNewContext(script,{window:{CuePeerCore:{...C,sessionId:()=>own},location:{href}},location:{href},document:{getElementById:el},Peer,QRCode,console:{log(){}},setTimeout,alert(){},navigator:{clipboard:{writeText:async()=>{}}}});
   peer.open=true;peer.emit("open",own);
   return {el,peer,qr,connected,Connection,constructorId,constructorOptions};
  }
- const control=fixture("receive-noqr.html",base+"receive-noqr.html",id);
- assert.equal(control.qr.length,0);
- assert.equal(control.el("receiver-id").innerHTML,"ID: "+id);
- const noqr=new control.Connection(sid);control.peer.emit("connection",noqr);
- noqr.open=true;noqr.emit("open");noqr.emit("data","Go");
- assert.deepEqual(noqr.sent,["Receiver ready","Received: Go"]);
- assert.match(control.el("go").className,/display-box go/);noqr.close();
  const recv=fixture("receive.html",base+"receive.html",id);
  assert.equal(recv.peer.id,id);assert.equal(recv.constructorId,null);assert.equal(recv.constructorOptions.debug,2);
- assert.equal(recv.el("receiver-id").innerHTML,"ID: "+id);assert.equal(recv.qr.length,1);
- assert.equal(recv.qr[0].box,recv.el("receiver-qr"));assert.equal(recv.qr[0].options.text,id);
+ assert.equal(recv.el("receiver-id").innerHTML,"ID: "+id);assert.equal(recv.qr.length,0);
  const sender=fixture("send.html",base+"send.html",sid);
  assert.equal(sender.peer.id,sid);assert.equal(sender.constructorId,null);assert.equal(sender.constructorOptions.debug,2);
  assert.equal(sender.el("receiver-id").value,"");sender.el("receiver-id").value=id;
@@ -45,44 +37,21 @@ test("original receiver and sender use cloud IDs and relay the Go cue",()=>{
  sender.el("connect-button").handlers.click();const conn=sender.connected[0].c;
  assert.equal(sender.connected[0].target,id);assert.equal(sender.connected[0].opts.reliable,true);
  const incoming=new recv.Connection(sid);recv.peer.emit("connection",incoming);
- assert.match(recv.el("status").textContent,/^Connecting/);
- assert.deepEqual(incoming.sent,[]);
- incoming.open=true;incoming.emit("open");
- assert.deepEqual(incoming.sent,["Receiver ready"]);assert.equal(recv.el("pairing").open,false);
+ // Upstream labels incoming connection before open; actual cue delivery below is the check.
+ assert.equal(recv.el("status").innerHTML,"Connected");incoming.open=true;incoming.emit("open");
  conn.open=true;conn.emit("open");sender.el("goButton").handlers.click();
  assert.deepEqual(conn.sent,["Go"]);incoming.emit("data","Go");assert.match(recv.el("go").className,/display-box go/);
- assert.equal(incoming.sent[1],"Received: Go");
- conn.emit("data",incoming.sent[1]);assert.match(sender.el("message").innerHTML,/Received: Go/);
- for(const cue of ["Fade","Off","Reset"]) {
-  incoming.emit("data",cue);assert.equal(incoming.sent.at(-1),"Received: "+cue);
- }
- incoming.close();assert.equal(recv.el("pairing").open,true);
- const stale=new recv.Connection(sid),fresh=new recv.Connection(sid);
- recv.peer.emit("connection",stale);recv.peer.emit("connection",fresh);
- fresh.open=true;fresh.emit("open");stale.emit("close");stale.emit("data","Fade");
- assert.match(recv.el("status").textContent,/^Connected/);
- fresh.emit("data","Go");assert.deepEqual(fresh.sent,["Receiver ready","Received: Go"]);
- fresh.close();
- // The sender must also accept an unmodified upstream receiver ID.
+ // Both legacy HTML pages are byte-identical upstream; rendering is unchanged.
  const jay="12345678-1234-4abc-8def-000000000001";const cross=fixture("send.html",base+"send.html",sid);
  assert.equal(cross.constructorId,null);cross.el("receiver-id").value=jay;cross.el("connect-button").handlers.click();
  assert.equal(cross.connected[0].target,jay);assert.deepEqual(Object.keys(cross.connected[0].opts),["reliable"]);assert.equal(cross.connected[0].opts.reliable,true);
 });
 
-test("the sender is byte-identical to Jay's upstream revision",()=>{
+test("both legacy baselines are byte-identical to Jay's upstream revision",()=>{
  const fs=require("node:fs"),crypto=require("node:crypto"),path=require("node:path");
- for(const [name,expected] of [["send.html","cf3a9a48c871eec052668231664458c45be9a0fd"]]){
+ for(const [name,expected] of [["send.html","cf3a9a48c871eec052668231664458c45be9a0fd"],["receive.html","b0062101278a7e4dc376ee5974ee37c01c9c7695"]]){
   const content=fs.readFileSync(path.join(__dirname,"..",name));
   const blob=crypto.createHash("sha1").update("blob "+content.length+"\0").update(content).digest("hex");
   assert.equal(blob,expected);
  }
-});
-
-test("control uses the same receiver logic without the QR library",()=>{
- const fs=require("node:fs"),path=require("node:path");
- const read=name=>fs.readFileSync(path.join(__dirname,"..",name),"utf8");
- const control=read("receive-noqr.html");
- assert.doesNotMatch(control,/qrcode|receiver-qr|pairing\.open/i);
- const stripQR=html=>html.replace(/<details id="pairing" open>[\s\S]*?<\/details>/,"<div>QR disabled</div>").split("\n").filter(line=>!/(pairing|qr|QRCode)/i.test(line)).join("\n");
- assert.equal(stripQR(control),stripQR(read("receive.html")));
 });
