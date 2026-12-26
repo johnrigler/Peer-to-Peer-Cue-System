@@ -3,7 +3,7 @@
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width">
-        <title>Peer-to-Peer Cue System --- Receiver</title>
+        <title>Peer-to-Peer Cue System --- Reciever</title>
         <link rel="stylesheet" href="style.css">
     </head>
     <body>
@@ -17,7 +17,7 @@
                     <div id="receiver-id" style="font-weight: bold;" title="Copy this ID to the input on send.html.">ID:</div>
                 </td>
                 <td>
-                    <input type="text" id="sendMessageBox" placeholder="Enter a message..." />
+                    <input type="text" id="sendMessageBox" placeholder="Enter a message..." autofocus="true" />
                     <button type="button" id="sendButton">Send</button>
                     <button type="button" id="clearMsgsButton">Clear Msgs (Local)</button>
                 </td>
@@ -36,33 +36,10 @@
             </tr>
         </table>
 
-        <section id="receiver-pairing" hidden aria-label="Pair with sender">
-            <h3>Connect a sender <small>· QR v2</small></h3>
-            <div class="pairing-codes">
-                <div class="pairing-card">
-                    <strong>Full link</strong>
-                    <div class="pairing-qr" id="receiver-link-qr" aria-label="QR code opening the sender with this ID"></div>
-                    <a id="receiver-link" href="send.html" target="_blank" rel="noopener">Open sender</a>
-                    <button id="copy-receiver-link" type="button">Copy link</button>
-                </div>
-                <div class="pairing-card">
-                    <strong>Session ID only</strong>
-                    <div class="pairing-qr" id="receiver-id-qr" aria-label="QR code containing only the session ID"></div>
-                    <code id="receiver-short-id"></code>
-                    <button id="copy-receiver-id" type="button">Copy ID</button>
-                </div>
-            </div>
-            <p id="receiver-qr-status" role="status">Scan the full link to open the sender, or paste the ID into its Connect field.</p>
-            <small>Session IDs are not authenticated identities. Only share your live invitation with the test device.</small>
-        </section>
-
         <script src="https://unpkg.com/peerjs@1.5.0/dist/peerjs.min.js"></script>
-        <script src="vendor/qrcode.min.js"></script>
-        <script src="peer-core.js"></script>
         <script type="text/javascript">
             (function () {
 
-                var C = window.CuePeerCore;
                 var lastPeerId = null;
                 var peer = null; // Own peer object
                 var peerId = null;
@@ -86,7 +63,7 @@
                  */
                  function initialize() {
                     // Create own peer object with connection to shared PeerJS server
-                    peer = new Peer(C.sessionId(), {
+                    peer = new Peer(null, {
                         debug: 2
                     });
 
@@ -100,8 +77,7 @@
                         }
 
                         console.log('ID: ' + peer.id);
-                        recvId.textContent = "ID: " + peer.id;
-                        showPairing(peer.id);
+                        recvId.innerHTML = "ID: " + peer.id;
                         status.innerHTML = "Awaiting connection...";
                     });
                     peer.on('connection', function (c) {
@@ -116,9 +92,7 @@
 
                         conn = c;
                         console.log("Connected to: " + conn.peer);
-                        status.textContent = "Connecting…";
-                        conn.on("open", function () { if (conn === c) status.textContent = "Connected"; });
-                        if (conn.open) status.textContent = "Connected";
+                        status.innerHTML = "Connected";
                         ready();
                     });
                     peer.on('disconnected', function () {
@@ -132,7 +106,6 @@
                     });
                     peer.on('close', function() {
                         conn = null;
-                        document.getElementById("receiver-pairing").hidden = true;
                         status.innerHTML = "Connection destroyed. Please refresh";
                         console.log('Connection destroyed');
                     });
@@ -141,36 +114,6 @@
                         alert('' + err);
                     });
                 };
-
-                function showPairing(id) {
-                    var link = C.senderInvite(location.href, id);
-                    var linkNode = document.getElementById("receiver-link");
-                    linkNode.href = link;
-                    document.getElementById("receiver-short-id").textContent = id;
-                    document.getElementById("receiver-pairing").hidden = false;
-                    for (var [name, value] of [["receiver-link-qr", link], ["receiver-id-qr", id]]) {
-                        var box = document.getElementById(name);
-                        box.replaceChildren();
-                        try {
-                            new QRCode(box, {text: value, width: 300, height: 300, correctLevel: QRCode.CorrectLevel.M});
-                        } catch (_) {
-                            document.getElementById("receiver-qr-status").textContent = "QR unavailable. Copy the link or session ID.";
-                        }
-                    }
-                    for (var [name, value] of [["copy-receiver-link", link], ["copy-receiver-id", id]]) {
-                        // Capture the specific value for this button.
-                        (function (button, text) {
-                            document.getElementById(button).onclick = async function () {
-                                try {
-                                    await navigator.clipboard.writeText(text);
-                                    document.getElementById("receiver-qr-status").textContent = "Copied.";
-                                } catch (_) {
-                                    document.getElementById("receiver-qr-status").textContent = "Select and copy the displayed link or ID.";
-                                }
-                            };
-                        })(name, value);
-                    }
-                }
 
                 /**
                  * Triggered once a connection has been achieved.
@@ -183,22 +126,22 @@
                         switch (data) {
                             case 'Go':
                                 go();
-                                addMessage(cueString + C.escapeText(data));
+                                addMessage(cueString + data);
                                 break;
                             case 'Fade':
                                 fade();
-                                addMessage(cueString + C.escapeText(data));
+                                addMessage(cueString + data);
                                 break;
                             case 'Off':
                                 off();
-                                addMessage(cueString + C.escapeText(data));
+                                addMessage(cueString + data);
                                 break;
                             case 'Reset':
                                 reset();
-                                addMessage(cueString + C.escapeText(data));
+                                addMessage(cueString + data);
                                 break;
                             default:
-                                addMessage("<span class=\"peerMsg\">Peer: </span>" + C.escapeText(data));
+                                addMessage("<span class=\"peerMsg\">Peer: </span>" + data);
                                 break;
                         };
                     });
@@ -279,7 +222,7 @@
                         sendMessageBox.value = "";
                         conn.send(msg);
                         console.log("Sent: " + msg)
-                        addMessage("<span class=\"selfMsg\">Self: </span>" + C.escapeText(msg));
+                        addMessage("<span class=\"selfMsg\">Self: </span>" + msg);
                     } else {
                         console.log('Connection is closed');
                     }
