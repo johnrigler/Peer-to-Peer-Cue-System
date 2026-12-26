@@ -27,6 +27,13 @@ test("original receiver and sender use cloud IDs and relay the Go cue",()=>{
   peer.open=true;peer.emit("open",own);
   return {el,peer,qr,connected,Connection,constructorId,constructorOptions};
  }
+ const control=fixture("receive-noqr.html",base+"receive-noqr.html",id);
+ assert.equal(control.qr.length,0);
+ assert.equal(control.el("receiver-id").innerHTML,"ID: "+id);
+ const noqr=new control.Connection(sid);control.peer.emit("connection",noqr);
+ noqr.open=true;noqr.emit("open");noqr.emit("data","Go");
+ assert.deepEqual(noqr.sent,["Receiver ready","Received: Go"]);
+ assert.match(control.el("go").className,/display-box go/);noqr.close();
  const recv=fixture("receive.html",base+"receive.html",id);
  assert.equal(recv.peer.id,id);assert.equal(recv.constructorId,null);assert.equal(recv.constructorOptions.debug,2);
  assert.equal(recv.el("receiver-id").innerHTML,"ID: "+id);assert.equal(recv.qr.length,1);
@@ -69,4 +76,13 @@ test("the sender is byte-identical to Jay's upstream revision",()=>{
   const blob=crypto.createHash("sha1").update("blob "+content.length+"\0").update(content).digest("hex");
   assert.equal(blob,expected);
  }
+});
+
+test("control uses the same receiver logic without the QR library",()=>{
+ const fs=require("node:fs"),path=require("node:path");
+ const read=name=>fs.readFileSync(path.join(__dirname,"..",name),"utf8");
+ const control=read("receive-noqr.html");
+ assert.doesNotMatch(control,/qrcode|receiver-qr|pairing\.open/i);
+ const stripQR=html=>html.replace(/<details id="pairing" open>[\s\S]*?<\/details>/,"<div>QR disabled</div>").split("\n").filter(line=>!/(pairing|qr|QRCode)/i.test(line)).join("\n");
+ assert.equal(stripQR(control),stripQR(read("receive.html")));
 });
