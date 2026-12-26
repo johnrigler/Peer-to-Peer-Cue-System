@@ -9,7 +9,7 @@
 Cue system for simple two-way communication and visual signaling using a WebRTC peer-to-peer connection.
 This was initially designed for signaling on-stage actors during a theater performance.
 
-Demo: https://jmcker.github.io/Peer-to-Peer-Cue-System
+Demo: https://johnrigler.github.io/Peer-to-Peer-Cue-System/
 
 [PeerJS examples](https://peerjs.com/examples.html)
 
