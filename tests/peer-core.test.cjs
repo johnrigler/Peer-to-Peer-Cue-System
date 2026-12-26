@@ -23,13 +23,14 @@ test("original receiver and sender use cloud IDs and relay the Go cue",()=>{
   class Peer extends EventEmitter{constructor(id,options){super();constructorId=id;constructorOptions=options;this.id=id??own;this.open=false;peer=this;}connect(target,opts){const c=new Connection(target);connected.push({target,opts,c});return c;}}
   function QRCode(box,options){qr.push({box,options});}QRCode.CorrectLevel={M:0};
   const script=fs.readFileSync(path.join(__dirname,"..",name),"utf8").match(/<script type="text\/javascript">([\s\S]+?)<\/script>/)[1];
-  vm.runInNewContext(script,{window:{CuePeerCore:{...C,sessionId:()=>own},location:{href}},location:{href},document:{getElementById:el},Peer,QRCode,console:{log(){}},setTimeout,alert(){},navigator:{clipboard:{writeText:async()=>{}}}});
+  vm.runInNewContext(script,{window:{QRCode,CuePeerCore:{...C,sessionId:()=>own},location:{href}},location:{href},document:{getElementById:el},Peer,QRCode,console:{log(){}},setTimeout,alert(){},navigator:{clipboard:{writeText:async()=>{}}}});
   peer.open=true;peer.emit("open",own);
   return {el,peer,qr,connected,Connection,constructorId,constructorOptions};
  }
  const recv=fixture("receive.html",base+"receive.html",id);
  assert.equal(recv.peer.id,id);assert.equal(recv.constructorId,null);assert.equal(recv.constructorOptions.debug,2);
- assert.equal(recv.el("receiver-id").innerHTML,"ID: "+id);assert.equal(recv.qr.length,0);
+ assert.equal(recv.el("receiver-id").innerHTML,"ID: "+id);assert.equal(recv.qr.length,1);
+ assert.equal(recv.qr[0].box,recv.el("receiver-qr"));assert.equal(recv.qr[0].options.text,id);
  const sender=fixture("send.html",base+"send.html",sid);
  assert.equal(sender.peer.id,sid);assert.equal(sender.constructorId,null);assert.equal(sender.constructorOptions.debug,2);
  assert.equal(sender.el("receiver-id").value,"");sender.el("receiver-id").value=id;
@@ -41,15 +42,15 @@ test("original receiver and sender use cloud IDs and relay the Go cue",()=>{
  assert.equal(recv.el("status").innerHTML,"Connected");incoming.open=true;incoming.emit("open");
  conn.open=true;conn.emit("open");sender.el("goButton").handlers.click();
  assert.deepEqual(conn.sent,["Go"]);incoming.emit("data","Go");assert.match(recv.el("go").className,/display-box go/);
- // Both legacy HTML pages are byte-identical upstream; rendering is unchanged.
+ // The sender must also accept an unmodified upstream receiver ID.
  const jay="12345678-1234-4abc-8def-000000000001";const cross=fixture("send.html",base+"send.html",sid);
  assert.equal(cross.constructorId,null);cross.el("receiver-id").value=jay;cross.el("connect-button").handlers.click();
  assert.equal(cross.connected[0].target,jay);assert.deepEqual(Object.keys(cross.connected[0].opts),["reliable"]);assert.equal(cross.connected[0].opts.reliable,true);
 });
 
-test("both legacy baselines are byte-identical to Jay's upstream revision",()=>{
+test("the sender is byte-identical to Jay's upstream revision",()=>{
  const fs=require("node:fs"),crypto=require("node:crypto"),path=require("node:path");
- for(const [name,expected] of [["send.html","cf3a9a48c871eec052668231664458c45be9a0fd"],["receive.html","b0062101278a7e4dc376ee5974ee37c01c9c7695"]]){
+ for(const [name,expected] of [["send.html","cf3a9a48c871eec052668231664458c45be9a0fd"]]){
   const content=fs.readFileSync(path.join(__dirname,"..",name));
   const blob=crypto.createHash("sha1").update("blob "+content.length+"\0").update(content).digest("hex");
   assert.equal(blob,expected);
